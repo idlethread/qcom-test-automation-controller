@@ -53,7 +53,7 @@ QTAC is a software suite that enables users to control Qualcomm devices remotely
 | **Compiler** | [MSVC 2022](https://aka.ms/vs/17/release/vs_community.exe) / GCC | MSVC 2022 / GCC-11, G++-11, GLIBC-2.35 |
 | **Build System** | [CMake](https://cmake.org/download/) | 3.24+ |
 | **Build Tool** | [Ninja](https://ninja-build.org/) (via Qt installer, system package manager, or direct download) | 1.10+ |
-| **UI Framework** | [Qt Open-source](https://www.qt.io/download-qt-installer-oss) | 6.9.0+ |
+| **UI Framework** | [Qt Open-source](https://www.qt.io/download-qt-installer-oss) | 6.8.0+ |
 
 > [!NOTE]
 > Review license terms for [Visual Studio](https://visualstudio.microsoft.com/license-terms/) and [Qt](https://www.qt.io/development/download-open-source). MSVC 2022 is linked as Qt does not yet support later MSVC versions.
@@ -91,7 +91,7 @@ git clone https://github.com/qualcomm/qcom-test-automation-controller.git
 
 1. **Visual Studio**: Install **Desktop development with C++** and **.NET desktop development**.
    ![Desktop development with C++](./docs/resources/qtac-msvc-2022-requirements.png)
-2. **Qt**: Install Qt 6.9+ for **MSVC 2022 64-bit**, **Qt Serial Port** and **Qt Multimedia** components.
+2. **Qt**: Install Qt 6.8+ for **MSVC 2022 64-bit**, **Qt Serial Port** and **Qt Multimedia** components.
    For ARM64, also install the **MSVC 2022 ARM64** Qt component.
    
 > [!NOTE]
@@ -137,10 +137,10 @@ __Builds\ARM64\Release\QTAC.exe
 > - Using `sudo apt install <package>` will update setup packages. Review command usage to prevent issues with other applications.
 
 1. **Qt Installation**:
-   - Install Qt 6.9+ for **GCC 64-bit** and **Qt Serial Port** and **Qt Multimedia** components using [Qt Online Installer](https://www.qt.io/download-qt-installer-oss)
+   - Install Qt 6.8+ for **GCC 64-bit** and **Qt Serial Port** and **Qt Multimedia** components using [Qt Online Installer](https://www.qt.io/download-qt-installer-oss)
 
    > [!NOTE]
-   > Distribution Qt packages (for example `apt install qt6-base-dev`) are not supported. Ubuntu 24.04 ships Qt 6.4, which is below the 6.9 minimum. `build.sh` also requires `QTBIN` to point to a Qt Online Installer `gcc_64/bin` directory.
+   > Distribution Qt packages (for example `apt install qt6-base-dev`) are not supported. Ubuntu 24.04 ships Qt 6.4, which is below the 6.8 minimum. `build.sh` also requires `QTBIN` to point to a Qt Online Installer `gcc_64/bin` directory.
 2. **Build Dependencies**:
    ```bash
    sudo apt install build-essential ninja-build libudev-dev uuid-dev libgl1-mesa-dev libfontconfig1 libfreetype6

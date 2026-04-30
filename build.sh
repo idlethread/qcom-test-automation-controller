@@ -17,7 +17,7 @@ fi
 if [ ! -d "$QTBIN" ]; then
     echo ""
     echo "ERROR: QTBIN directory does not exist: $QTBIN"
-    echo "       Install Qt 6.9+ via the Qt Online Installer (https://www.qt.io/download-qt-installer-oss)"
+    echo "       Install Qt 6.8+ via the Qt Online Installer (https://www.qt.io/download-qt-installer-oss)"
     echo "       and include the GCC 64-bit component, then update QTBIN."
     exit 1
 fi

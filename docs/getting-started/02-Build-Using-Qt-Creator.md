@@ -6,7 +6,7 @@ installed Qt, you may execute the **Qt Maintenance Tool** to download the additi
 Creator. If you're performing a fresh install, use the [Qt Online Installer](https://www.qt.io/download-open-source).
 
 ## Configure Qt installation
-QTAC requires Qt 6.9+. Install the component matching your platform and target architecture:
+QTAC requires Qt 6.8+. Install the component matching your platform and target architecture:
 
 **Windows**
 - **x64**: `MSVC 2022 64-bit`
@@ -38,7 +38,7 @@ Use the below command to clone the project source:
 git clone https://github.com/qualcomm/qcom-test-automation-controller.git
 ```
 
-## Configure Qt 6.9+
+## Configure Qt 6.8+
 Open the session. The **Project** tab on the left pane will be inactive. Create a
 [Sample Qt project](https://doc.qt.io/qtcreator/creator-project-creating.html) to see if Qt is set up properly.
 
