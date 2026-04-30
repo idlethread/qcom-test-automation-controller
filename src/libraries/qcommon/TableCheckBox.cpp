@@ -16,7 +16,7 @@ TableCheckBox::TableCheckBox
 	// Initialize the check-box
 	_checkBox = new QCheckBox(this);
 
-	connect(_checkBox, &QCheckBox::checkStateChanged, this, [=, this](bool newState){ emit checkStateChanged(newState); });
+	connect(_checkBox, &QCheckBox::checkStateChanged, this, [=, this](Qt::CheckState state){ emit checkStateChanged(state == Qt::Checked); });
 
 	// Prepare check box layout
 	QHBoxLayout* layoutCheckBox = new QHBoxLayout(this);
