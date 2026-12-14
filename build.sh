@@ -22,6 +22,8 @@ for arg in "$@"; do
     esac
 done
 
+NPROC=$(nproc)
+
 if [ -z "$QTBIN" ]; then
     echo ""
     echo "ERROR: QTBIN is not set."
@@ -79,7 +81,7 @@ if [ "$BUILD_DEBUG" -eq 1 ]; then
         -DCMAKE_GENERATOR=Ninja \
         -DCMAKE_BUILD_TYPE=Debug \
         -DCMAKE_CXX_FLAGS_INIT=-DQT_QML_DEBUG
-    cmake --build build/Debug
+    cmake --build build/Debug --parallel "${NPROC}"
 fi
 
 ###############################################################################
@@ -91,7 +93,7 @@ cmake -S . -B build/Release \
     -DCMAKE_COLOR_DIAGNOSTICS=ON \
     -DCMAKE_GENERATOR=Ninja \
     -DCMAKE_BUILD_TYPE=Release
-cmake --build build/Release
+cmake --build build/Release --parallel "${NPROC}"
 
 ###############################################################################
 # Qt Runtime Deployment
