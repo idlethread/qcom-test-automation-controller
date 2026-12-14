@@ -115,7 +115,7 @@ public:
 
     // SendInterface
     virtual uint32_t send(const qtac::ByteArray& sendMe, const Arguments& arguments, bool command,
-                          ReceiveInterface* receiveInterface, bool store = true) = 0;
+                          ReceiveInterface* receiveInterface, bool store = true) override = 0;
     virtual void addDelay(uint32_t delayInMilliSeconds, ReceiveInterface* receiveInterface) override;
     virtual void addLogComment(const qtac::ByteArray& comment) override;
     virtual void addEndTransaction(ReceiveInterface* receiveInterface) override;

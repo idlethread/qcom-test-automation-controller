@@ -194,11 +194,11 @@ public:
     // --- SendInterface ---
     virtual uint32_t send(const qtac::ByteArray& sendMe, const Arguments& arguments,
                           bool command, ReceiveInterface* receiveInterface,
-                          bool store = true) = 0;
-    virtual bool ready() = 0;
+                          bool store = true) override = 0;
+    virtual bool ready() override = 0;
 
     // --- ReceiveInterface ---
-    virtual void receive(FramePackage& framePackage) = 0;
+    virtual void receive(FramePackage& framePackage) override = 0;
 
     void setThreadDelay(unsigned int delay);
 
