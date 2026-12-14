@@ -140,7 +140,7 @@ __Builds\ARM64\Release\QTAC.exe
    - Install Qt 6.9+ for **GCC 64-bit** and **Qt Serial Port** and **Qt Multimedia** components using [Qt Online Installer](https://www.qt.io/download-qt-installer-oss)
 
    > [!NOTE]
-   > Distribution Qt packages (for example `apt install qt6-base-dev`) are not supported. Ubuntu 24.04 ships Qt 6.4, which is below the 6.9 minimum. `build.sh` also requires `QTBIN` to point to a Qt Online Installer `gcc_64/bin` directory.
+   > Distribution Qt packages (for example `apt install qt6-base-dev`) are not supported. Ubuntu 24.04 ships Qt 6.4, which is below the 6.9 minimum. `build.sh` accepts any `QTBIN` directory that contains `qmake6` or `qmake`, so a Qt Online Installer, Homebrew or aqtinstall prefix all work once the Qt version itself is new enough.
 2. **Build Dependencies**:
    ```bash
    sudo apt install build-essential ninja-build libudev-dev uuid-dev libgl1-mesa-dev libfontconfig1 libfreetype6
