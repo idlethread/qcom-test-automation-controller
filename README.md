@@ -115,6 +115,12 @@ Execute `build.bat` to generate executables. The build targets the host architec
 build.bat
 ```
 
+**Build options**:
+
+| Option | Effect |
+| :-- | :-- |
+| `--deploy` | Bundle the Qt runtime into the install tree via `windeployqt` when `cmake --install` runs. Only needed when producing a distribution package; omitted, the build runs against the Qt that `QTBIN` points at. |
+
 **Build output**:
 - x64 Debug: `__Builds\x64\Debug`
 - x64 Release: `__Builds\x64\Release`
@@ -168,6 +174,12 @@ Execute `build.sh` to generate executables:
 ```bash
 ./build.sh
 ```
+
+**Build options**:
+
+| Option | Effect |
+| :-- | :-- |
+| `--deploy` | Copy the Qt runtime libraries and plugins into `__Builds`. Needed when packaging for a machine without Qt (this is what CI does before building the `.deb`); omitted, the binaries run against the Qt that `QTBIN` points at, which is what you want while developing. |
 
 **Build output**:
 - Debug: `__Builds/Linux/Debug`

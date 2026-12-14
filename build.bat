@@ -5,6 +5,25 @@
 setlocal EnableDelayedExpansion
 
 @REM ---------------------------------------------------------------------------
+@REM  Parse arguments
+@REM ---------------------------------------------------------------------------
+set DEPLOY_APPS_FLAG=OFF
+
+:parse_args
+if "%~1"=="" goto :parse_args_done
+if /i "%~1"=="--deploy" (
+    set DEPLOY_APPS_FLAG=ON
+) else (
+    echo Usage: %~nx0 [--deploy]
+    echo   --deploy  Run windeployqt from the install step to bundle the Qt runtime
+    echo             ^(slow; only needed when producing a distribution package^)
+    exit /b 1
+)
+shift
+goto :parse_args
+:parse_args_done
+
+@REM ---------------------------------------------------------------------------
 @REM  Detect host architecture (native build only)
 @REM ---------------------------------------------------------------------------
 if /i "%PROCESSOR_ARCHITECTURE%"=="ARM64" (
@@ -168,14 +187,16 @@ cmake -S . -B build\Debug -DCMAKE_PREFIX_PATH="%QTBIN%\.." ^
     -DCMAKE_COLOR_DIAGNOSTICS=ON ^
     -DCMAKE_GENERATOR=Ninja ^
     -DCMAKE_BUILD_TYPE=Debug ^
-    -DCMAKE_CXX_FLAGS_INIT=-DQT_QML_DEBUG
+    -DCMAKE_CXX_FLAGS_INIT=-DQT_QML_DEBUG ^
+    -DDEPLOY_APPS=%DEPLOY_APPS_FLAG%
 
 cmake --build build\Debug
 
 cmake -S . -B build\Release -DCMAKE_PREFIX_PATH="%QTBIN%\.." ^
     -DCMAKE_COLOR_DIAGNOSTICS=ON ^
     -DCMAKE_GENERATOR=Ninja ^
-    -DCMAKE_BUILD_TYPE=Release
+    -DCMAKE_BUILD_TYPE=Release ^
+    -DDEPLOY_APPS=%DEPLOY_APPS_FLAG%
 
 cmake --build build\Release
 

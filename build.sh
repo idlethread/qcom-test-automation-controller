@@ -5,6 +5,25 @@
 
 set -e
 
+DEPLOY=0
+
+for arg in "$@"; do
+    case "$arg" in
+        --deploy) DEPLOY=1 ;;
+        *)
+            echo "Usage: $0 [--deploy]"
+            echo "  --deploy  Bundle the Qt runtime into the build tree for distribution"
+            echo "            (slow; omit it to run against the system Qt)"
+            exit 1 ;;
+    esac
+done
+
+if [ "$DEPLOY" -eq 1 ]; then
+    DEPLOY_APPS_FLAG=ON
+else
+    DEPLOY_APPS_FLAG=OFF
+fi
+
 if [ -z "$QTBIN" ]; then
     echo ""
     echo "ERROR: QTBIN is not set."
@@ -57,7 +76,8 @@ cmake -S . -B build/Debug \
     -DCMAKE_COLOR_DIAGNOSTICS=ON \
     -DCMAKE_GENERATOR=Ninja \
     -DCMAKE_BUILD_TYPE=Debug \
-    -DCMAKE_CXX_FLAGS_INIT=-DQT_QML_DEBUG
+    -DCMAKE_CXX_FLAGS_INIT=-DQT_QML_DEBUG \
+    -DDEPLOY_APPS="${DEPLOY_APPS_FLAG}"
 cmake --build build/Debug
 
 ###############################################################################
@@ -68,12 +88,26 @@ cmake -S . -B build/Release \
     -DCMAKE_PREFIX_PATH="$(dirname "$QTBIN")" \
     -DCMAKE_COLOR_DIAGNOSTICS=ON \
     -DCMAKE_GENERATOR=Ninja \
-    -DCMAKE_BUILD_TYPE=Release
+    -DCMAKE_BUILD_TYPE=Release \
+    -DDEPLOY_APPS="${DEPLOY_APPS_FLAG}"
 cmake --build build/Release
 
 ###############################################################################
 # Qt Runtime Deployment
+#
+# Copying the Qt runtime into the build tree takes longer than the build
+# itself and is only needed when producing a package for a machine that has
+# no Qt. A developer running the binaries on the build host already has the
+# Qt that was linked against, so this is opt-in.
 ###############################################################################
+
+if [ "$DEPLOY" -eq 0 ]; then
+    echo ""
+    echo "Skipping Qt runtime deployment (re-run with --deploy to bundle it)."
+    echo ""
+    echo "Check __Builds directory"
+    exit 0
+fi
 
 echo ""
 echo "=========================================================="

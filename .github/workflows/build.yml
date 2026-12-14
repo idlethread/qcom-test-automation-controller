@@ -120,7 +120,9 @@ jobs:
         key: ftdi-linux-1.4.33
         
     - name: Build
-      run: ./build.sh
+      # --deploy bundles the Qt runtime into __Builds; the .deb packaged below
+      # has to carry it, since the target machine has no Qt installation.
+      run: ./build.sh --deploy
 
     - name: Generate devicelist.json
       run: |
