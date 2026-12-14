@@ -94,7 +94,10 @@ if(CMAKE_SIZEOF_VOID_P EQUAL 4)
         list(APPEND QTAC_CORE_DEFINITIONS __i386__)
     endif()
     set(QTAC_WINTARGET "Win32")
-elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "ARM64|aarch64" OR CMAKE_GENERATOR_PLATFORM STREQUAL "ARM64")
+# Apple Silicon reports CMAKE_SYSTEM_PROCESSOR as lowercase "arm64", which this
+# case-sensitive regex missed; the build then fell through to the 64-bit branch
+# below and described itself as x64.
+elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "ARM64|arm64|aarch64" OR CMAKE_GENERATOR_PLATFORM STREQUAL "ARM64")
     message(STATUS "qtac-core: Building ARM64")
     set(QTAC_WINTARGET "ARM64")
 else()
