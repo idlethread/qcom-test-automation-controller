@@ -38,18 +38,20 @@
    Author: Michael Simpson (msimpson@qti.qualcomm.com)
 */
 
-#if defined(TACDEV_LIBRARY)
-	#ifdef __linux__
-		#define TACDEV_EXPORT __attribute__((visibility("default")))
-	#else
+/*
+   Gate the export macro on _WIN32 rather than on __linux__. __declspec is MSVC
+   syntax, so every non-Windows compiler needs the visibility attribute — not
+   just GCC on Linux. Keyed the old way, clang on macOS took the __declspec
+   branch and refused to compile this header at all, breaking every consumer.
+*/
+#ifdef _WIN32
+	#if defined(TACDEV_LIBRARY)
 		#define TACDEV_EXPORT __declspec(dllexport)
+	#else
+		#define TACDEV_EXPORT __declspec(dllimport)
 	#endif
 #else
-	#ifdef __linux__
-	#   define TACDEV_EXPORT __attribute__((visibility("default")))
-	#else
-	#  define TACDEV_EXPORT  __declspec(dllimport)
-	#endif
+	#define TACDEV_EXPORT __attribute__((visibility("default")))
 #endif
 
 typedef unsigned long TAC_HANDLE;
