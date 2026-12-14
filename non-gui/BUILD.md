@@ -84,39 +84,32 @@ non-gui/
 
 ## Running Tests
 
+Every test is registered with CTest, so run them from the build directory
+rather than invoking the binaries by hand. The three tests that need a board
+attached carry the `hardware` label.
+
 ### Non-hardware tests (no device required)
 
 ```bash
-# Linux
-cd build/non-gui
-./test_bytearray
-./test_coders_commands
-./test_containers
-./test_platform_configs
-./test_signal
-./test_string
-./test_stringutils
+ctest --test-dir build/non-gui --output-on-failure --label-exclude hardware
 ```
 
-```bat
-rem Windows
-cd build\non-gui
-test_bytearray.exe
-test_coders_commands.exe
-test_containers.exe
-test_platform_configs.exe
-test_signal.exe
-test_string.exe
-test_stringutils.exe
-```
+This is also what CI runs, on both Linux and Windows.
 
 ### Hardware integration tests (device must be connected)
 
 ```bash
-./test_hardware_ftdi    # requires a TACLite (FTDI) device
-./test_hardware_psoc    # requires a PSoC TAC device
-./test_tacdev_api       # requires any supported TAC device
+ctest --test-dir build/non-gui --output-on-failure --label-regex hardware
 ```
+
+| Test | Requires |
+|------|----------|
+| `test_hardware_ftdi` | a TACLite (FTDI) device |
+| `test_hardware_psoc` | a PSoC TAC device |
+| `test_tacdev_api` | any supported TAC device |
+
+With a device attached, plain `ctest --test-dir build/non-gui` runs
+everything.
 
 ---
 

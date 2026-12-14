@@ -240,6 +240,11 @@ set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY "${_QTAC_OUTDIR}/lib")
 # ---------------------------------------------------------------------------
 # Subtargets
 # ---------------------------------------------------------------------------
+
+# Must precede add_subdirectory(test) for the top-level CTestTestfile.cmake to
+# be written; without it `ctest` reports "No tests were found".
+enable_testing()
+
 add_subdirectory(library)
 add_subdirectory(tacdev)
 add_subdirectory(tools/taccl)

@@ -338,15 +338,10 @@ jobs:
         cmake --build build/non-gui -j$(nproc)
 
     - name: Run unit tests
-      run: |
-        bindir="non-gui/__Builds/Linux/Release/bin"
-        $bindir/test_bytearray
-        $bindir/test_string
-        $bindir/test_stringutils
-        $bindir/test_containers
-        $bindir/test_signal
-        $bindir/test_platform_configs
-        $bindir/test_coders_commands
+      # The hardware label covers the tests that assert a board is attached;
+      # every other test registered in non-gui/test runs here automatically, so
+      # a newly added test cannot be silently skipped.
+      run: ctest --test-dir build/non-gui --output-on-failure --label-exclude hardware
 
     - name: Generate devicelist.json
       run: |
@@ -402,17 +397,7 @@ jobs:
 
     - name: Run unit tests
       shell: pwsh
-      run: |
-        $bindir = "non-gui\__Builds\x64\Release\bin"
-        foreach ($test in @(
-          "test_bytearray", "test_string", "test_stringutils",
-          "test_containers", "test_signal",
-          "test_platform_configs", "test_coders_commands"
-        )) {
-          Write-Host "--- $test ---"
-          & "$bindir\$test.exe"
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-        }
+      run: ctest --test-dir build\non-gui --output-on-failure --label-exclude hardware
 
     - name: Generate devicelist.json
       shell: pwsh
