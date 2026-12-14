@@ -43,33 +43,53 @@ fi
 export PATH="$QTBIN:$PATH"
 
 ###############################################################################
+# Distro detection
+#
+# Qualifying the build and output trees by distro ID keeps side-by-side
+# container builds from colliding: binaries linked against one distribution's
+# Qt and glibc are not interchangeable with another's, but they used to land
+# in the same __Builds/Linux/Release.
+#
+# BUILD_OUTPUT_DIR must track the CONFIGURATION set in the Common.cmake files.
+###############################################################################
+
+DISTRO="$(. /etc/os-release 2>/dev/null && echo "${ID:-}")"
+DISTRO="${DISTRO:-unknown}"
+CMAKE_DISTRO_FLAG="-DLINUX_DISTRO=${DISTRO}"
+BUILD_OUTPUT_DIR="Linux-${DISTRO}"
+
+echo "Distribution        : ${DISTRO}"
+
+###############################################################################
 # Clean start
 ###############################################################################
 
-rm -rf build __Builds
+rm -rf "build/${DISTRO}" "__Builds/${BUILD_OUTPUT_DIR}"
 
 ###############################################################################
 # Debug Build
 ###############################################################################
 
-cmake -S . -B build/Debug \
+cmake -S . -B "build/${DISTRO}/Debug" \
     -DCMAKE_PREFIX_PATH="$(dirname "$QTBIN")" \
     -DCMAKE_COLOR_DIAGNOSTICS=ON \
     -DCMAKE_GENERATOR=Ninja \
     -DCMAKE_BUILD_TYPE=Debug \
-    -DCMAKE_CXX_FLAGS_INIT=-DQT_QML_DEBUG
-cmake --build build/Debug
+    -DCMAKE_CXX_FLAGS_INIT=-DQT_QML_DEBUG \
+    ${CMAKE_DISTRO_FLAG}
+cmake --build "build/${DISTRO}/Debug"
 
 ###############################################################################
 # Release Build
 ###############################################################################
 
-cmake -S . -B build/Release \
+cmake -S . -B "build/${DISTRO}/Release" \
     -DCMAKE_PREFIX_PATH="$(dirname "$QTBIN")" \
     -DCMAKE_COLOR_DIAGNOSTICS=ON \
     -DCMAKE_GENERATOR=Ninja \
-    -DCMAKE_BUILD_TYPE=Release
-cmake --build build/Release
+    -DCMAKE_BUILD_TYPE=Release \
+    ${CMAKE_DISTRO_FLAG}
+cmake --build "build/${DISTRO}/Release"
 
 ###############################################################################
 # Qt Runtime Deployment
@@ -82,9 +102,9 @@ echo "=========================================================="
 
 QT_ROOT="$(dirname "$QTBIN")"
 
-DEPLOY_BIN_DIR="__Builds/Linux/Release/bin"
-DEPLOY_LIB_DIR="__Builds/Linux/Release/lib"
-DEPLOY_PLUGIN_DIR="__Builds/Linux/Release/plugins"
+DEPLOY_BIN_DIR="__Builds/${BUILD_OUTPUT_DIR}/Release/bin"
+DEPLOY_LIB_DIR="__Builds/${BUILD_OUTPUT_DIR}/Release/lib"
+DEPLOY_PLUGIN_DIR="__Builds/${BUILD_OUTPUT_DIR}/Release/plugins"
 
 mkdir -p "$DEPLOY_LIB_DIR"
 mkdir -p "$DEPLOY_PLUGIN_DIR"
@@ -297,7 +317,7 @@ echo "=========================================================="
 
 echo ""
 echo "Release Output:"
-echo "  __Builds/Linux/Release"
+echo "  __Builds/${BUILD_OUTPUT_DIR}/Release"
 
 echo ""
 echo "Libraries:"

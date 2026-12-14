@@ -170,12 +170,15 @@ Execute `build.sh` to generate executables:
 ```
 
 **Build output**:
-- Debug: `__Builds/Linux/Debug`
-- Release: `__Builds/Linux/Release`
+- Debug: `__Builds/Linux-<distro>/Debug`
+- Release: `__Builds/Linux-<distro>/Release`
+
+`<distro>` is the `ID` field of `/etc/os-release` (for example `debian`, `ubuntu`), so
+builds for different distributions can coexist in one checkout.
 
 **Usage**:
 ```bash
-./__Builds/Linux/Release/QTAC
+./__Builds/Linux-$(. /etc/os-release && echo "$ID")/Release/bin/TAC
 ```
 
 ## Repository Structure
