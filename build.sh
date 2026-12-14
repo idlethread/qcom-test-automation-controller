@@ -5,6 +5,23 @@
 
 set -e
 
+PRISTINE=1
+BUILD_DEBUG=0
+
+for arg in "$@"; do
+    case "$arg" in
+        --pristine)    PRISTINE=1 ;;
+        --incremental) PRISTINE=0 ;;
+        --debug)       BUILD_DEBUG=1 ;;
+        *)
+            echo "Usage: $0 [--pristine|--incremental] [--debug]"
+            echo "  --pristine     Delete build/, __Builds/, and cached downloads (default)"
+            echo "  --incremental  Reuse existing build tree and downloaded libraries"
+            echo "  --debug        Also build Debug configuration (Release is always built)"
+            exit 1 ;;
+    esac
+done
+
 if [ -z "$QTBIN" ]; then
     echo ""
     echo "ERROR: QTBIN is not set."
@@ -43,22 +60,27 @@ fi
 export PATH="$QTBIN:$PATH"
 
 ###############################################################################
-# Clean start
+# Clean start (skipped with --incremental)
 ###############################################################################
 
-rm -rf build __Builds
+if [ "$PRISTINE" -eq 1 ]; then
+    rm -rf build __Builds
+    rm -f third-party/*.tgz third-party/*.zip
+fi
 
 ###############################################################################
-# Debug Build
+# Debug Build (opt-in via --debug; Release is always built)
 ###############################################################################
 
-cmake -S . -B build/Debug \
-    -DCMAKE_PREFIX_PATH="$(dirname "$QTBIN")" \
-    -DCMAKE_COLOR_DIAGNOSTICS=ON \
-    -DCMAKE_GENERATOR=Ninja \
-    -DCMAKE_BUILD_TYPE=Debug \
-    -DCMAKE_CXX_FLAGS_INIT=-DQT_QML_DEBUG
-cmake --build build/Debug
+if [ "$BUILD_DEBUG" -eq 1 ]; then
+    cmake -S . -B build/Debug \
+        -DCMAKE_PREFIX_PATH="$(dirname "$QTBIN")" \
+        -DCMAKE_COLOR_DIAGNOSTICS=ON \
+        -DCMAKE_GENERATOR=Ninja \
+        -DCMAKE_BUILD_TYPE=Debug \
+        -DCMAKE_CXX_FLAGS_INIT=-DQT_QML_DEBUG
+    cmake --build build/Debug
+fi
 
 ###############################################################################
 # Release Build

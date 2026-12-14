@@ -115,10 +115,17 @@ Execute `build.bat` to generate executables. The build targets the host architec
 build.bat
 ```
 
+**Build options**:
+| Flag | Description |
+| :-- | :-- |
+| `--pristine` | Delete `build\`, `__Builds\`, and cached downloads before building (default) |
+| `--incremental` | Reuse existing build tree and downloaded libraries |
+| `--debug` | Also build a Debug configuration (Release is always built) |
+
 **Build output**:
-- x64 Debug: `__Builds\x64\Debug`
+- x64 Debug (with `--debug`): `__Builds\x64\Debug`
 - x64 Release: `__Builds\x64\Release`
-- ARM64 Debug: `__Builds\ARM64\Debug`
+- ARM64 Debug (with `--debug`): `__Builds\ARM64\Debug`
 - ARM64 Release: `__Builds\ARM64\Release`
 
 **Usage**:
@@ -169,8 +176,15 @@ Execute `build.sh` to generate executables:
 ./build.sh
 ```
 
+**Build options**:
+| Flag | Description |
+| :-- | :-- |
+| `--pristine` | Delete `build/`, `__Builds/`, and cached downloads before building (default) |
+| `--incremental` | Reuse the existing build tree; skip the clean step |
+| `--debug` | Also build a Debug configuration (Release is always built) |
+
 **Build output**:
-- Debug: `__Builds/Linux/Debug`
+- Debug (with `--debug`): `__Builds/Linux/Debug`
 - Release: `__Builds/Linux/Release`
 
 **Usage**:
