@@ -43,6 +43,12 @@
 #  include <sys/stat.h>
 #  include <unistd.h>
 #  include <limits.h>
+//   realpath(); reached transitively on glibc, but not promised anywhere.
+#  include <stdlib.h>
+#  ifdef __APPLE__
+//   Darwin has no /proc, so the executable path comes from the dyld API.
+#    include <mach-o/dyld.h>
+#  endif
 #endif
 
 // -----------------------------------------------------------------------
@@ -252,6 +258,22 @@ static std::string findDeviceList()
         if (len > 0)
         {
             fs_compat::Path exeDir = fs_compat::Path(buf).parent_path();
+            std::string found = walkUpForDeviceList(exeDir, 8);
+            if (!found.empty()) return found;
+        }
+    }
+#endif
+#ifdef __APPLE__
+    {
+        char buf[4096]{};
+        uint32_t size = sizeof(buf);
+        if (::_NSGetExecutablePath(buf, &size) == 0)
+        {
+            // _NSGetExecutablePath can return a path containing symlinks or
+            // "..", so canonicalize it before walking upward.
+            char resolved[4096]{};
+            const char* exePath = ::realpath(buf, resolved) ? resolved : buf;
+            fs_compat::Path exeDir = fs_compat::Path(exePath).parent_path();
             std::string found = walkUpForDeviceList(exeDir, 8);
             if (!found.empty()) return found;
         }
