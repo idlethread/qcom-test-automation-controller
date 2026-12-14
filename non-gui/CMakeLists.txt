@@ -46,14 +46,36 @@ if(WIN32)
     set(DEBUG_LIB   "${CMAKE_SOURCE_DIR}/../__Builds/${FTDI_WIN_ARCH}/Debug/lib/ftd2xx.lib")
     set(RELEASE_LIB "${CMAKE_SOURCE_DIR}/../__Builds/${FTDI_WIN_ARCH}/Release/lib/ftd2xx.lib")
 elseif(APPLE)
-    # FTDI distributes the macOS D2XX driver inside a .dmg disk image, not as a
-    # tarball at a stable URL, so there is nothing to download here; the
-    # archive has to be supplied by hand (see non-gui/BUILD.md). Leaving
-    # FTDI_URL empty is what triggers the explanatory error below.
-    set(FTDI_URL "")
-    set(FTDI_ARCHIVE "libftd2xx-macos.tgz")
-    set(DEBUG_LIB   "${CMAKE_SOURCE_DIR}/../__Builds/macOS/Debug/lib/libftd2xx.a")
-    set(RELEASE_LIB "${CMAKE_SOURCE_DIR}/../__Builds/macOS/Release/lib/libftd2xx.a")
+    # FTDI distributes the macOS D2XX driver inside a .dmg disk image rather
+    # than as a tarball at a stable URL, so there is nothing CMake can fetch.
+    # Find a library the user already installed instead, and let
+    # -DFTD2XX_LIBRARY=<path> override the search outright.
+    find_library(FTD2XX_LIBRARY
+        NAMES ftd2xx libftd2xx.dylib libftd2xx.a libftd2xx-static.a
+        HINTS
+            "${CMAKE_SOURCE_DIR}/../__Builds/macOS/Release/lib"
+            "${CMAKE_SOURCE_DIR}/../__Builds/macOS/Debug/lib"
+            "${CMAKE_SOURCE_DIR}/../third-party"
+            /opt/homebrew/lib
+            /usr/local/lib
+    )
+    if(NOT FTD2XX_LIBRARY)
+        message(FATAL_ERROR
+            "No FTDI D2XX library found for macOS.\n"
+            "FTDI ships it inside a .dmg disk image rather than as a tarball at "
+            "a stable URL, so it cannot be fetched automatically. Download "
+            "D2XX1.4.36.dmg (or newer) from ftdichip.com, then:\n"
+            "  hdiutil attach -nobrowse -readonly D2XX1.4.36.dmg\n"
+            "  cp /Volumes/dmg/release/build/libftd2xx.dylib "
+            "${CMAKE_SOURCE_DIR}/../third-party/\n"
+            "  hdiutil detach /Volumes/dmg\n"
+            "Alternatively point cmake straight at an existing copy with "
+            "-DFTD2XX_LIBRARY=/path/to/libftd2xx.dylib. Then re-run cmake.")
+    endif()
+    message(STATUS "FTDI: using ${FTD2XX_LIBRARY}")
+    # Same library for both configurations — there is no debug D2XX build.
+    set(DEBUG_LIB   "${FTD2XX_LIBRARY}")
+    set(RELEASE_LIB "${FTD2XX_LIBRARY}")
 else()
     set(FTDI_URL "https://web.archive.org/web/20250822044524/https://ftdichip.com/wp-content/uploads/2025/03/libftd2xx-linux-x86_64-1.4.33.tgz")
     set(FTDI_ARCHIVE "libftd2xx-linux-x86_64-1.4.33.tgz")
@@ -61,124 +83,23 @@ else()
     set(RELEASE_LIB "${CMAKE_SOURCE_DIR}/../__Builds/Linux/Release/lib/libftd2xx.a")
 endif()
 
-set(ARCHIVE_PATH "${CMAKE_SOURCE_DIR}/../third-party/${FTDI_ARCHIVE}")
-set(TEMP_DIR     "${CMAKE_CURRENT_BINARY_DIR}/ftdi_extract")
-
-set(DOWNLOAD_SUCCESS FALSE)
-if(EXISTS "${ARCHIVE_PATH}")
-    execute_process(COMMAND ${CMAKE_COMMAND} -E tar tf "${ARCHIVE_PATH}"
-        RESULT_VARIABLE TAR_RESULT OUTPUT_QUIET ERROR_QUIET)
-    if(TAR_RESULT EQUAL 0)
-        set(DOWNLOAD_SUCCESS TRUE)
-        message(STATUS "FTDI: using existing archive at ${ARCHIVE_PATH}")
-    else()
-        file(REMOVE "${ARCHIVE_PATH}")
-    endif()
+# Windows and Linux fetch and stage the D2XX archive; macOS resolved the
+# library with find_library() above, because FTDI ships it only inside a .dmg.
+if(NOT APPLE)
+    include("${CMAKE_CURRENT_LIST_DIR}/cmake/FtdiBootstrap.cmake")
 endif()
-
-if(NOT DOWNLOAD_SUCCESS AND NOT FTDI_URL)
-    message(FATAL_ERROR
-        "No FTDI D2XX archive is available for this platform.\n"
-        "FTDI ships the macOS D2XX driver as a .dmg disk image rather than as a "
-        "tarball at a stable URL, so it cannot be fetched automatically.\n"
-        "Take libftd2xx-static.a from that disk image, pack it into a gzipped "
-        "tar so that it appears one directory deep (the staging step globs for "
-        "*/libftd2xx-static.a), and place the tarball at:\n"
-        "  ${ARCHIVE_PATH}\n"
-        "Then re-run cmake.")
-endif()
-
-if(NOT DOWNLOAD_SUCCESS)
-    set(RETRY_COUNT 0)
-    while(RETRY_COUNT LESS 3)
-        math(EXPR RETRY_COUNT "${RETRY_COUNT} + 1")
-        file(DOWNLOAD "${FTDI_URL}" "${ARCHIVE_PATH}" SHOW_PROGRESS STATUS DOWNLOAD_STATUS TIMEOUT 300)
-        list(GET DOWNLOAD_STATUS 0 DOWNLOAD_ERROR_CODE)
-        if(DOWNLOAD_ERROR_CODE EQUAL 0 AND EXISTS "${ARCHIVE_PATH}")
-            execute_process(COMMAND ${CMAKE_COMMAND} -E tar tf "${ARCHIVE_PATH}"
-                RESULT_VARIABLE TAR_RESULT OUTPUT_QUIET ERROR_QUIET)
-            if(TAR_RESULT EQUAL 0)
-                set(DOWNLOAD_SUCCESS TRUE)
-                break()
-            endif()
-        endif()
-        if(RETRY_COUNT LESS 3)
-            execute_process(COMMAND ${CMAKE_COMMAND} -E sleep 5)
-        endif()
-    endwhile()
-    if(NOT DOWNLOAD_SUCCESS)
-        message(FATAL_ERROR
-            "Failed to download FTDI archive after ${RETRY_COUNT} attempts.\n"
-            "Manually download '${FTDI_ARCHIVE}' from:\n  ${FTDI_URL}\n"
-            "Place it at: ${ARCHIVE_PATH}\nThen re-run cmake.")
-    endif()
-endif()
-
-file(REMOVE_RECURSE "${TEMP_DIR}")
-file(MAKE_DIRECTORY "${TEMP_DIR}")
-execute_process(COMMAND ${CMAKE_COMMAND} -E tar xf "${ARCHIVE_PATH}" WORKING_DIRECTORY "${TEMP_DIR}")
-
-if(WIN32)
-    file(MAKE_DIRECTORY "${CMAKE_SOURCE_DIR}/../__Builds/${FTDI_WIN_ARCH}/Debug/lib")
-    file(MAKE_DIRECTORY "${CMAKE_SOURCE_DIR}/../__Builds/${FTDI_WIN_ARCH}/Release/lib")
-    file(GLOB SOURCE_LIB "${TEMP_DIR}/${FTDI_ZIP_LIB_GLOB}")
-    file(GLOB SOURCE_DLL "${TEMP_DIR}/${FTDI_ZIP_DLL_GLOB}")
-    if(SOURCE_DLL)
-        file(MAKE_DIRECTORY "${CMAKE_SOURCE_DIR}/../__Builds/${FTDI_WIN_ARCH}/Debug/bin")
-        file(MAKE_DIRECTORY "${CMAKE_SOURCE_DIR}/../__Builds/${FTDI_WIN_ARCH}/Release/bin")
-        file(COPY "${SOURCE_DLL}" DESTINATION "${CMAKE_SOURCE_DIR}/../__Builds/${FTDI_WIN_ARCH}/Debug/bin")
-        get_filename_component(SOURCE_DLL_NAME "${SOURCE_DLL}" NAME)
-        if(NOT SOURCE_DLL_NAME STREQUAL "ftd2xx.dll")
-            file(RENAME "${CMAKE_SOURCE_DIR}/../__Builds/${FTDI_WIN_ARCH}/Debug/bin/${SOURCE_DLL_NAME}"
-                        "${CMAKE_SOURCE_DIR}/../__Builds/${FTDI_WIN_ARCH}/Debug/bin/ftd2xx.dll")
-        endif()
-        file(COPY "${SOURCE_DLL}" DESTINATION "${CMAKE_SOURCE_DIR}/../__Builds/${FTDI_WIN_ARCH}/Release/bin")
-        if(NOT SOURCE_DLL_NAME STREQUAL "ftd2xx.dll")
-            file(RENAME "${CMAKE_SOURCE_DIR}/../__Builds/${FTDI_WIN_ARCH}/Release/bin/${SOURCE_DLL_NAME}"
-                        "${CMAKE_SOURCE_DIR}/../__Builds/${FTDI_WIN_ARCH}/Release/bin/ftd2xx.dll")
-        endif()
-        # Also copy into the source/ subtree output bin so qtac-app.exe can find
-        # it at runtime and the installer packages it alongside the executable.
-        file(MAKE_DIRECTORY "${CMAKE_SOURCE_DIR}/__Builds/${FTDI_WIN_ARCH}/Debug/bin")
-        file(MAKE_DIRECTORY "${CMAKE_SOURCE_DIR}/__Builds/${FTDI_WIN_ARCH}/Release/bin")
-        file(COPY "${CMAKE_SOURCE_DIR}/../__Builds/${FTDI_WIN_ARCH}/Debug/bin/ftd2xx.dll"
-             DESTINATION "${CMAKE_SOURCE_DIR}/__Builds/${FTDI_WIN_ARCH}/Debug/bin")
-        file(COPY "${CMAKE_SOURCE_DIR}/../__Builds/${FTDI_WIN_ARCH}/Release/bin/ftd2xx.dll"
-             DESTINATION "${CMAKE_SOURCE_DIR}/__Builds/${FTDI_WIN_ARCH}/Release/bin")
-    endif()
-    if(NOT SOURCE_LIB AND FTDI_WIN_ARCH STREQUAL "x64")
-        file(GLOB SOURCE_LIB "${TEMP_DIR}/Static/amd64/ftd2xx.lib")
-    endif()
-    if(NOT SOURCE_LIB)
-        message(FATAL_ERROR "FTDI ${FTDI_WIN_ARCH} lib not found in the downloaded CDM package.")
-    endif()
-    file(COPY "${SOURCE_LIB}" DESTINATION "${CMAKE_SOURCE_DIR}/../__Builds/${FTDI_WIN_ARCH}/Debug/lib")
-    file(COPY "${SOURCE_LIB}" DESTINATION "${CMAKE_SOURCE_DIR}/../__Builds/${FTDI_WIN_ARCH}/Release/lib")
-    get_filename_component(SOURCE_LIB_NAME "${SOURCE_LIB}" NAME)
-    if(NOT SOURCE_LIB_NAME STREQUAL "ftd2xx.lib")
-        file(RENAME "${CMAKE_SOURCE_DIR}/../__Builds/${FTDI_WIN_ARCH}/Debug/lib/${SOURCE_LIB_NAME}"   "${DEBUG_LIB}")
-        file(RENAME "${CMAKE_SOURCE_DIR}/../__Builds/${FTDI_WIN_ARCH}/Release/lib/${SOURCE_LIB_NAME}" "${RELEASE_LIB}")
-    endif()
-else()
-    file(MAKE_DIRECTORY "${CMAKE_SOURCE_DIR}/../__Builds/${_QTAC_UNIXTARGET}/Debug/lib")
-    file(MAKE_DIRECTORY "${CMAKE_SOURCE_DIR}/../__Builds/${_QTAC_UNIXTARGET}/Release/lib")
-    file(GLOB SOURCE_LIB "${TEMP_DIR}/*/libftd2xx-static.a")
-    if(NOT SOURCE_LIB)
-        message(FATAL_ERROR
-            "libftd2xx-static.a not found one directory deep in ${ARCHIVE_PATH}.")
-    endif()
-    file(COPY "${SOURCE_LIB}" DESTINATION "${CMAKE_SOURCE_DIR}/../__Builds/${_QTAC_UNIXTARGET}/Debug/lib")
-    file(COPY "${SOURCE_LIB}" DESTINATION "${CMAKE_SOURCE_DIR}/../__Builds/${_QTAC_UNIXTARGET}/Release/lib")
-    file(RENAME "${CMAKE_SOURCE_DIR}/../__Builds/${_QTAC_UNIXTARGET}/Debug/lib/libftd2xx-static.a"   "${DEBUG_LIB}")
-    file(RENAME "${CMAKE_SOURCE_DIR}/../__Builds/${_QTAC_UNIXTARGET}/Release/lib/libftd2xx-static.a" "${RELEASE_LIB}")
-endif()
-file(REMOVE_RECURSE "${TEMP_DIR}")
 
 if(WIN32)
     add_library(ftd2xx_debug   STATIC IMPORTED GLOBAL)
     add_library(ftd2xx_release STATIC IMPORTED GLOBAL)
     set_target_properties(ftd2xx_debug   PROPERTIES IMPORTED_LOCATION "${DEBUG_LIB}")
     set_target_properties(ftd2xx_release PROPERTIES IMPORTED_LOCATION "${RELEASE_LIB}")
+elseif(APPLE)
+    # The .dmg ships libftd2xx.dylib, and a hand-supplied copy may be either a
+    # dylib or a static archive, so declare the type UNKNOWN and let CMake work
+    # it out from the file. There is no separate debug build to point at.
+    add_library(ftd2xx UNKNOWN IMPORTED GLOBAL)
+    set_target_properties(ftd2xx PROPERTIES IMPORTED_LOCATION "${RELEASE_LIB}")
 else()
     add_library(ftd2xx STATIC IMPORTED GLOBAL)
     set_target_properties(ftd2xx PROPERTIES

@@ -37,12 +37,15 @@ This subtree has **no Qt dependency**. It produces:
 | Xcode command line tools | any | Provides clang, IOKit and CoreFoundation |
 | CMake | 3.22+ | Must be on `PATH` |
 | Ninja | any | `brew install ninja` |
-| FTDI D2XX static library | 1.4+ | **Not** auto-bootstrapped — see below |
+| FTDI D2XX library | 1.4+ | **Not** auto-bootstrapped — see below |
 
-> macOS support is untested. The platform conditionals are in place (Mach-O
-> rpaths, libserialport's `macosx.c` backend, IOKit/CoreFoundation, no
-> `libdl`), but no macOS build has been run. Treat the first build as a
-> bring-up exercise rather than a supported configuration.
+> macOS support has not been run on a Mac. The platform conditionals are in
+> place (Mach-O rpaths, libserialport's `macosx.c` backend,
+> IOKit/CoreFoundation, no `libdl`, `_NSGetExecutablePath()` for the
+> device-list search, D2XX device enumeration shared with Windows), and the
+> sources build warning-clean under clang with `-Werror` — but on Linux, which
+> cannot catch Darwin-only header or link problems. Treat the first real build
+> as a bring-up exercise rather than a supported configuration.
 
 ---
 
@@ -75,7 +78,7 @@ cmake --build build/non-gui
 
 Outputs land in `non-gui/__Builds/macOS/Release/bin/` and `lib/`.
 
-Configure fails until the FTDI library has been staged by hand (next section).
+Configure fails until the FTDI library can be found (next section).
 
 ---
 
@@ -89,21 +92,33 @@ CDM driver archive and places `ftd2xx.lib` / `ftd2xx.dll` under
 If your machine has no internet access, manually place the archive at
 `third-party\CDM-v2.12.36.4-WHQL-Certified.zip` before running cmake.
 
+The download-and-stage pipeline lives in `non-gui/cmake/FtdiBootstrap.cmake`,
+`include()`d from `non-gui/CMakeLists.txt` on those two platforms only.
+
 ### macOS is manual
 
 FTDI publishes the macOS D2XX driver as a `.dmg` disk image rather than as a
 tarball at a stable URL, so there is nothing for the bootstrap to fetch.
-Extract `libftd2xx-static.a` from the disk image and pack it into a gzipped tar
-so that it sits one directory deep — the staging step globs for
-`*/libftd2xx-static.a`:
+Instead CMake runs `find_library()` over, in order,
+`__Builds/macOS/{Release,Debug}/lib`, `third-party/`, `/opt/homebrew/lib` and
+`/usr/local/lib`, accepting either the dylib or a static archive. To supply a
+copy from the official image:
 
 ```bash
-mkdir -p d2xx && cp /Volumes/<d2xx-image>/libftd2xx-static.a d2xx/
-tar czf third-party/libftd2xx-macos.tgz d2xx
+hdiutil attach -nobrowse -readonly D2XX1.4.36.dmg
+cp /Volumes/dmg/release/build/libftd2xx.dylib third-party/
+hdiutil detach /Volumes/dmg
 ```
 
-Then re-run cmake. Configure fails with these instructions if the tarball is
-missing or does not contain the library at that depth.
+Or point cmake straight at an existing copy, bypassing the search entirely:
+
+```bash
+cmake -S non-gui -B build/non-gui -DFTD2XX_LIBRARY=/path/to/libftd2xx.dylib
+```
+
+Configure fails with these instructions if nothing is found. Note that a
+`.dylib` resolved this way is a runtime dependency of the built binaries — keep
+it where the linker found it, or re-sign/relocate it yourself.
 
 FTDI hardware support cannot currently be switched off instead:
 `-DQTAC_BUILD_FTDI=OFF` does not produce a working build on any platform,
@@ -189,5 +204,5 @@ test_stringutils.exe
 | `libudev not found` | Missing dev headers | `sudo apt install libudev-dev` |
 | hidapi not found | FetchContent network issue | Ensure internet access during first configure |
 | Permission denied on device (Linux) | Missing udev rules | Copy rules from `udev-rules/` to `/etc/udev/rules.d/` |
-| `No FTDI D2XX archive is available` (macOS) | Nothing to download for Darwin | Stage `libftd2xx-static.a` by hand — see *FTDI Bootstrap* above |
+| `No FTDI D2XX library found for macOS` | Nothing to download for Darwin, and `find_library()` came up empty | Stage `libftd2xx.dylib` from the `.dmg`, or pass `-DFTD2XX_LIBRARY=` — see *FTDI Bootstrap* above |
 | Warnings become errors on macOS | `qtac-core` is compiled `-Werror`, and clang warns where GCC does not | Fix the warning, or drop `-Werror` from `QTAC_CORE_CXX_FLAGS` in `library/cmake/QtacCommon.cmake` while bringing the platform up |
