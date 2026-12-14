@@ -46,16 +46,21 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 include(FetchContent)
 enable_language(C)
 
+# Pinned to a commit rather than master: an upstream push would otherwise change
+# what this builds without a commit here, and the .c files are compiled directly,
+# so any rename or new #include in them breaks the build with no warning.
+#
+# SOURCE_SUBDIR names a directory with no CMakeLists.txt so MakeAvailable
+# downloads the sources without configuring them -- the documented replacement
+# for the deprecated FetchContent_Populate(), which CMake 4 removes.
 FetchContent_Declare(
     libserialport
     GIT_REPOSITORY https://github.com/sigrokproject/libserialport.git
-    GIT_TAG        master
-    GIT_SHALLOW    TRUE
+    GIT_TAG        21b3dfe5f68c205be4086469335fd2fc2ce11ed2 # master, 2024-09-24
+    GIT_SHALLOW    FALSE
+    SOURCE_SUBDIR  do-not-configure
 )
-FetchContent_GetProperties(libserialport)
-if(NOT libserialport_POPULATED)
-    FetchContent_Populate(libserialport)
-endif()
+FetchContent_MakeAvailable(libserialport)
 
 set(LIBSERIALPORT_CONFIG_DIR "${CMAKE_CURRENT_BINARY_DIR}/libserialport_config")
 file(MAKE_DIRECTORY "${LIBSERIALPORT_CONFIG_DIR}")

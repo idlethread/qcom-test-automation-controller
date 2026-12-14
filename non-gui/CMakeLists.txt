@@ -189,21 +189,26 @@ FetchContent_MakeAvailable(hidapi)
 # superproject; fetching them individually requires resolving every
 # subdependency manually. The tarball download is cached after the first run.
 # BOOST_ALL_NO_LIB disables Windows auto-link pragmas for any precompiled lib.
+#
+# SOURCE_SUBDIR names a directory with no CMakeLists.txt, so MakeAvailable
+# unpacks the tarball without configuring Boost's own build. This replaces
+# FetchContent_Populate() under a CMP0169 OLD policy: CMake 4 removes the
+# command, and the policy escape hatch goes with it.
 # ---------------------------------------------------------------------------
-cmake_policy(PUSH)
-if(POLICY CMP0169)
-    cmake_policy(SET CMP0169 OLD)
+# CMP0135 NEW timestamps extracted files at extraction time, so a changed URL
+# actually triggers a rebuild. Guarded because BUILD.md allows CMake 3.22,
+# which predates the policy.
+if(POLICY CMP0135)
+    cmake_policy(SET CMP0135 NEW)
 endif()
+
 FetchContent_Declare(
     boost
     URL      https://archives.boost.io/release/1.78.0/source/boost_1_78_0.tar.gz
     URL_HASH SHA256=94ced8b72956591c4775ae2207a9763d3600b30d9d7446562c552f0a14a63be7
+    SOURCE_SUBDIR do-not-configure
 )
-FetchContent_GetProperties(boost)
-if(NOT boost_POPULATED)
-    FetchContent_Populate(boost)
-endif()
-cmake_policy(POP)
+FetchContent_MakeAvailable(boost)
 
 add_library(boost_headers INTERFACE)
 target_include_directories(boost_headers INTERFACE "${boost_SOURCE_DIR}")
