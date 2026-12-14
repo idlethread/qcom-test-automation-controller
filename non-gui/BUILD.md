@@ -30,6 +30,20 @@ This subtree has **no Qt dependency**. It produces:
 | Ninja | any | Install via `sudo apt install ninja-build` |
 | libudev-dev | any | `sudo apt install libudev-dev` (required for hidapi) |
 
+## Prerequisites (macOS)
+
+| Tool | Version | Notes |
+|------|---------|-------|
+| Xcode command line tools | any | Provides clang, IOKit and CoreFoundation |
+| CMake | 3.22+ | Must be on `PATH` |
+| Ninja | any | `brew install ninja` |
+| FTDI D2XX static library | 1.4+ | **Not** auto-bootstrapped — see below |
+
+> macOS support is untested. The platform conditionals are in place (Mach-O
+> rpaths, libserialport's `macosx.c` backend, IOKit/CoreFoundation, no
+> `libdl`), but no macOS build has been run. Treat the first build as a
+> bring-up exercise rather than a supported configuration.
+
 ---
 
 ## Build (Windows)
@@ -52,17 +66,50 @@ cmake --build build/non-gui
 
 Outputs land in `non-gui/__Builds/Linux/Release/bin/` and `lib/`.
 
+## Build (macOS)
+
+```bash
+cmake -S non-gui -B build/non-gui -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build/non-gui
+```
+
+Outputs land in `non-gui/__Builds/macOS/Release/bin/` and `lib/`.
+
+Configure fails until the FTDI library has been staged by hand (next section).
+
 ---
 
-## FTDI Bootstrap (automatic)
+## FTDI Bootstrap
 
-The FTDI `ftd2xx` library is downloaded and extracted automatically during
-`cmake` configure. On first configure, CMake fetches the CDM driver archive
-and places `ftd2xx.lib` / `ftd2xx.dll` under `__Builds\x64\` (Windows) or
-`__Builds\Linux\` (Linux).
+On Windows and Linux the FTDI `ftd2xx` library is downloaded and extracted
+automatically during `cmake` configure. On first configure, CMake fetches the
+CDM driver archive and places `ftd2xx.lib` / `ftd2xx.dll` under
+`__Builds\x64\` (Windows) or `__Builds\Linux\` (Linux).
 
 If your machine has no internet access, manually place the archive at
 `third-party\CDM-v2.12.36.4-WHQL-Certified.zip` before running cmake.
+
+### macOS is manual
+
+FTDI publishes the macOS D2XX driver as a `.dmg` disk image rather than as a
+tarball at a stable URL, so there is nothing for the bootstrap to fetch.
+Extract `libftd2xx-static.a` from the disk image and pack it into a gzipped tar
+so that it sits one directory deep — the staging step globs for
+`*/libftd2xx-static.a`:
+
+```bash
+mkdir -p d2xx && cp /Volumes/<d2xx-image>/libftd2xx-static.a d2xx/
+tar czf third-party/libftd2xx-macos.tgz d2xx
+```
+
+Then re-run cmake. Configure fails with these instructions if the tarball is
+missing or does not contain the library at that depth.
+
+FTDI hardware support cannot currently be switched off instead:
+`-DQTAC_BUILD_FTDI=OFF` does not produce a working build on any platform,
+because the TAC Lite transport (which is FTDI-only) is reachable from the
+drive-thread factory, the `.tcnf` loader and the `test_coders_commands` unit
+test, none of which are conditional.
 
 ---
 
@@ -142,3 +189,5 @@ test_stringutils.exe
 | `libudev not found` | Missing dev headers | `sudo apt install libudev-dev` |
 | hidapi not found | FetchContent network issue | Ensure internet access during first configure |
 | Permission denied on device (Linux) | Missing udev rules | Copy rules from `udev-rules/` to `/etc/udev/rules.d/` |
+| `No FTDI D2XX archive is available` (macOS) | Nothing to download for Darwin | Stage `libftd2xx-static.a` by hand — see *FTDI Bootstrap* above |
+| Warnings become errors on macOS | `qtac-core` is compiled `-Werror`, and clang warns where GCC does not | Fix the warning, or drop `-Werror` from `QTAC_CORE_CXX_FLAGS` in `library/cmake/QtacCommon.cmake` while bringing the platform up |

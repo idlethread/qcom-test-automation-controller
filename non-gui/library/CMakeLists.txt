@@ -60,9 +60,22 @@ endif()
 set(LIBSERIALPORT_CONFIG_DIR "${CMAKE_CURRENT_BINARY_DIR}/libserialport_config")
 file(MAKE_DIRECTORY "${LIBSERIALPORT_CONFIG_DIR}")
 
-if(NOT WIN32)
+if(APPLE)
+    # HAVE_STRUCT_SERIAL_STRUCT, HAVE_STRUCT_TERMIOS2 and HAVE_DECL_BOTHER
+    # describe Linux kernel serial interfaces that macOS does not have; claiming
+    # them makes libserialport reference struct serial_struct and BOTHER, which
+    # do not exist in the Darwin headers.
     file(WRITE "${LIBSERIALPORT_CONFIG_DIR}/config.h" [=[
-/* Generated config.h for libserialport on Linux/macOS */
+/* Generated config.h for libserialport on macOS */
+#define SP_PRIV __attribute__((visibility("hidden")))
+#define SP_API  __attribute__((visibility("default")))
+#define HAVE_REALPATH 1
+#define HAVE_FLOCK 1
+#include <sys/file.h>
+]=])
+elseif(NOT WIN32)
+    file(WRITE "${LIBSERIALPORT_CONFIG_DIR}/config.h" [=[
+/* Generated config.h for libserialport on Linux */
 #define SP_PRIV __attribute__((visibility("hidden")))
 #define SP_API  __attribute__((visibility("default")))
 #define HAVE_STRUCT_SERIAL_STRUCT 1
@@ -78,8 +91,11 @@ set(LIBSERIALPORT_SOURCES
     "${libserialport_SOURCE_DIR}/serialport.c"
     "${libserialport_SOURCE_DIR}/timing.c"
 )
+# One backend per platform, matching libserialport's own Makefile.am.
 if(WIN32)
     list(APPEND LIBSERIALPORT_SOURCES "${libserialport_SOURCE_DIR}/windows.c")
+elseif(APPLE)
+    list(APPEND LIBSERIALPORT_SOURCES "${libserialport_SOURCE_DIR}/macosx.c")
 else()
     list(APPEND LIBSERIALPORT_SOURCES
         "${libserialport_SOURCE_DIR}/linux.c"
@@ -100,6 +116,10 @@ target_compile_definitions(serialport
 )
 if(WIN32)
     target_link_libraries(serialport PRIVATE setupapi)
+elseif(APPLE)
+    # macosx.c enumerates ports through the IOKit serial registry.
+    target_link_libraries(serialport PRIVATE pthread
+        "-framework IOKit" "-framework CoreFoundation")
 else()
     target_link_libraries(serialport PRIVATE pthread)
 endif()
@@ -219,10 +239,16 @@ if(QTAC_BUILD_FTDI)
                 "${CMAKE_CURRENT_SOURCE_DIR}/../../__Builds/x64/Debug/lib"
                 "${CMAKE_CURRENT_SOURCE_DIR}/../../__Builds/Linux/Release/lib"
                 "${CMAKE_CURRENT_SOURCE_DIR}/../../__Builds/Linux/Debug/lib"
+                "${CMAKE_CURRENT_SOURCE_DIR}/../../__Builds/macOS/Release/lib"
+                "${CMAKE_CURRENT_SOURCE_DIR}/../../__Builds/macOS/Debug/lib"
                 "/usr/local/lib"
+                "/opt/homebrew/lib"
         )
         if(FTD2XX_LIB)
-            if(UNIX)
+            if(APPLE)
+                # dlopen/dlsym are in libSystem; there is no separate libdl.
+                target_link_libraries(qtac-core PUBLIC ${FTD2XX_LIB} pthread)
+            elseif(UNIX)
                 target_link_libraries(qtac-core PUBLIC ${FTD2XX_LIB} dl pthread)
             else()
                 target_link_libraries(qtac-core PUBLIC ${FTD2XX_LIB})

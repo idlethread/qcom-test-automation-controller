@@ -16,6 +16,15 @@ set(CMAKE_CXX_STANDARD 11)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_INCLUDE_CURRENT_DIR ON)
 
+# Name of the non-Windows __Builds/ subdirectory; Windows uses the
+# architecture instead. Keep in step with QTAC_UNIXTARGET in
+# library/cmake/QtacCommon.cmake.
+if(APPLE)
+    set(_QTAC_UNIXTARGET "macOS")
+else()
+    set(_QTAC_UNIXTARGET "Linux")
+endif()
+
 # ---------------------------------------------------------------------------
 # FTDI D2XX bootstrap — mirrors third-party/CMakeLists.txt logic so the
 # source/ subtree can be built standalone without the root project.
@@ -36,6 +45,15 @@ if(WIN32)
     endif()
     set(DEBUG_LIB   "${CMAKE_SOURCE_DIR}/../__Builds/${FTDI_WIN_ARCH}/Debug/lib/ftd2xx.lib")
     set(RELEASE_LIB "${CMAKE_SOURCE_DIR}/../__Builds/${FTDI_WIN_ARCH}/Release/lib/ftd2xx.lib")
+elseif(APPLE)
+    # FTDI distributes the macOS D2XX driver inside a .dmg disk image, not as a
+    # tarball at a stable URL, so there is nothing to download here; the
+    # archive has to be supplied by hand (see non-gui/BUILD.md). Leaving
+    # FTDI_URL empty is what triggers the explanatory error below.
+    set(FTDI_URL "")
+    set(FTDI_ARCHIVE "libftd2xx-macos.tgz")
+    set(DEBUG_LIB   "${CMAKE_SOURCE_DIR}/../__Builds/macOS/Debug/lib/libftd2xx.a")
+    set(RELEASE_LIB "${CMAKE_SOURCE_DIR}/../__Builds/macOS/Release/lib/libftd2xx.a")
 else()
     set(FTDI_URL "https://web.archive.org/web/20250822044524/https://ftdichip.com/wp-content/uploads/2025/03/libftd2xx-linux-x86_64-1.4.33.tgz")
     set(FTDI_ARCHIVE "libftd2xx-linux-x86_64-1.4.33.tgz")
@@ -56,6 +74,18 @@ if(EXISTS "${ARCHIVE_PATH}")
     else()
         file(REMOVE "${ARCHIVE_PATH}")
     endif()
+endif()
+
+if(NOT DOWNLOAD_SUCCESS AND NOT FTDI_URL)
+    message(FATAL_ERROR
+        "No FTDI D2XX archive is available for this platform.\n"
+        "FTDI ships the macOS D2XX driver as a .dmg disk image rather than as a "
+        "tarball at a stable URL, so it cannot be fetched automatically.\n"
+        "Take libftd2xx-static.a from that disk image, pack it into a gzipped "
+        "tar so that it appears one directory deep (the staging step globs for "
+        "*/libftd2xx-static.a), and place the tarball at:\n"
+        "  ${ARCHIVE_PATH}\n"
+        "Then re-run cmake.")
 endif()
 
 if(NOT DOWNLOAD_SUCCESS)
@@ -130,13 +160,17 @@ if(WIN32)
         file(RENAME "${CMAKE_SOURCE_DIR}/../__Builds/${FTDI_WIN_ARCH}/Release/lib/${SOURCE_LIB_NAME}" "${RELEASE_LIB}")
     endif()
 else()
-    file(MAKE_DIRECTORY "${CMAKE_SOURCE_DIR}/../__Builds/Linux/Debug/lib")
-    file(MAKE_DIRECTORY "${CMAKE_SOURCE_DIR}/../__Builds/Linux/Release/lib")
+    file(MAKE_DIRECTORY "${CMAKE_SOURCE_DIR}/../__Builds/${_QTAC_UNIXTARGET}/Debug/lib")
+    file(MAKE_DIRECTORY "${CMAKE_SOURCE_DIR}/../__Builds/${_QTAC_UNIXTARGET}/Release/lib")
     file(GLOB SOURCE_LIB "${TEMP_DIR}/*/libftd2xx-static.a")
-    file(COPY "${SOURCE_LIB}" DESTINATION "${CMAKE_SOURCE_DIR}/../__Builds/Linux/Debug/lib")
-    file(COPY "${SOURCE_LIB}" DESTINATION "${CMAKE_SOURCE_DIR}/../__Builds/Linux/Release/lib")
-    file(RENAME "${CMAKE_SOURCE_DIR}/../__Builds/Linux/Debug/lib/libftd2xx-static.a"   "${DEBUG_LIB}")
-    file(RENAME "${CMAKE_SOURCE_DIR}/../__Builds/Linux/Release/lib/libftd2xx-static.a" "${RELEASE_LIB}")
+    if(NOT SOURCE_LIB)
+        message(FATAL_ERROR
+            "libftd2xx-static.a not found one directory deep in ${ARCHIVE_PATH}.")
+    endif()
+    file(COPY "${SOURCE_LIB}" DESTINATION "${CMAKE_SOURCE_DIR}/../__Builds/${_QTAC_UNIXTARGET}/Debug/lib")
+    file(COPY "${SOURCE_LIB}" DESTINATION "${CMAKE_SOURCE_DIR}/../__Builds/${_QTAC_UNIXTARGET}/Release/lib")
+    file(RENAME "${CMAKE_SOURCE_DIR}/../__Builds/${_QTAC_UNIXTARGET}/Debug/lib/libftd2xx-static.a"   "${DEBUG_LIB}")
+    file(RENAME "${CMAKE_SOURCE_DIR}/../__Builds/${_QTAC_UNIXTARGET}/Release/lib/libftd2xx-static.a" "${RELEASE_LIB}")
 endif()
 file(REMOVE_RECURSE "${TEMP_DIR}")
 
@@ -158,6 +192,9 @@ function(link_ftd2xx target_name)
         target_link_libraries(${target_name} PRIVATE
             $<$<CONFIG:Debug>:ftd2xx_debug>
             $<$<CONFIG:Release>:ftd2xx_release>)
+    elseif(APPLE)
+        # dlopen/dlsym live in libSystem; there is no separate libdl.
+        target_link_libraries(${target_name} PRIVATE ftd2xx pthread)
     else()
         target_link_libraries(${target_name} PRIVATE ftd2xx pthread dl)
     endif()
@@ -228,9 +265,9 @@ if(WIN32)
     endif()
 else()
     if(CMAKE_BUILD_TYPE STREQUAL "Debug")
-        set(_QTAC_OUTDIR "${CMAKE_SOURCE_DIR}/__Builds/Linux/Debug")
+        set(_QTAC_OUTDIR "${CMAKE_SOURCE_DIR}/__Builds/${_QTAC_UNIXTARGET}/Debug")
     else()
-        set(_QTAC_OUTDIR "${CMAKE_SOURCE_DIR}/__Builds/Linux/Release")
+        set(_QTAC_OUTDIR "${CMAKE_SOURCE_DIR}/__Builds/${_QTAC_UNIXTARGET}/Release")
     endif()
 endif()
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${_QTAC_OUTDIR}/bin")

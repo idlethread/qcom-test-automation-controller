@@ -33,6 +33,14 @@
 # Platform-specific settings
 set(QTAC_CORE_DEFINITIONS QTAC_STATIC)
 
+# Name of the non-Windows __Builds/ subdirectory. Windows uses the
+# architecture instead (QTAC_WINTARGET, computed below).
+if(APPLE)
+    set(QTAC_UNIXTARGET "macOS")
+else()
+    set(QTAC_UNIXTARGET "Linux")
+endif()
+
 if(WIN32)
     list(APPEND QTAC_CORE_DEFINITIONS _WIN32)
     set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} /INCREMENTAL:NO")
@@ -58,12 +66,23 @@ if(UNIX)
         -fPIC
     )
 
-    set(QTAC_CORE_LINK_FLAGS
-        -Wl,--rpath=$ORIGIN
-        -Wl,--rpath=$ORIGIN/lib
-        -Wl,--rpath=$ORIGIN/../lib
-        -fPIC
-    )
+    # $ORIGIN and --rpath= are GNU ld spellings; the Mach-O linker rejects both
+    # and spells the same thing @loader_path / -rpath,<path>.
+    if(APPLE)
+        set(QTAC_CORE_LINK_FLAGS
+            -Wl,-rpath,@loader_path
+            -Wl,-rpath,@loader_path/lib
+            -Wl,-rpath,@loader_path/../lib
+            -fPIC
+        )
+    else()
+        set(QTAC_CORE_LINK_FLAGS
+            -Wl,--rpath=$ORIGIN
+            -Wl,--rpath=$ORIGIN/lib
+            -Wl,--rpath=$ORIGIN/../lib
+            -fPIC
+        )
+    endif()
 endif()
 
 # Architecture-specific definitions
@@ -93,14 +112,14 @@ if(CMAKE_BUILD_TYPE STREQUAL "Debug")
         set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} /Zi")
         set(QTAC_CONFIGURATION "${QTAC_WINTARGET}/Debug")
     else()
-        set(QTAC_CONFIGURATION "Linux/Debug")
+        set(QTAC_CONFIGURATION "${QTAC_UNIXTARGET}/Debug")
     endif()
 else()
     list(APPEND QTAC_CORE_DEFINITIONS _NDEBUG NDEBUG)
     if(WIN32)
         set(QTAC_CONFIGURATION "${QTAC_WINTARGET}/Release")
     else()
-        set(QTAC_CONFIGURATION "Linux/Release")
+        set(QTAC_CONFIGURATION "${QTAC_UNIXTARGET}/Release")
     endif()
 endif()
 
