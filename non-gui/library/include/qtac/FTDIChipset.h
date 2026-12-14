@@ -124,8 +124,15 @@ private:
 	void setupHash(const qtac::ByteArray& segmentSerialNumber);
 	void setupPortName();
 	static PlatformID nameToPlatform(const qtac::ByteArray& deviceName);
+	// Linux enumerates FTDI devices by walking sysfs. Windows and macOS both use
+	// the D2XX device-info-list API, which behaves identically on the two, so a
+	// single traversal serves both rather than two copies that drift apart.
+#ifdef __linux__
 	static void linuxTraversal();
-	static void windowsTraversal();
+#endif
+#if defined(_WIN32) || defined(__APPLE__)
+	static void d2xxTraversal();
+#endif
 
 	HashType        _hash{0};
 	PlatformID      _platformID{ALPACA_LITE_ID};

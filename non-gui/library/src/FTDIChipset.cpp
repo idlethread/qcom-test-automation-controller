@@ -236,8 +236,8 @@ uint32_t _FTDIChipset::getDeviceCount()
 	for (auto& dev : _ftdiChipsetList)
 		dev->reset();
 
-#ifdef _WIN32
-	windowsTraversal();
+#if defined(_WIN32) || defined(__APPLE__)
+	d2xxTraversal();
 #endif
 #ifdef __linux__
 	linuxTraversal();
@@ -490,7 +490,10 @@ void _FTDIChipset::setSerialNumber(const qtac::ByteArray& serialNumber)
 unsigned long long _FTDIChipset::setCustomVIDPID()
 {
 	unsigned long long ftStatus = !FT_OK;
-#ifdef __linux__
+	// FT_SetVIDPID exists on every non-Windows platform (ftd2xx.h declares it
+	// under #ifndef _WIN32) because they have no .INF file to name the custom
+	// VID/PID. macOS needs this call as much as Linux does.
+#ifndef _WIN32
 	ftStatus = FT_SetVIDPID(1027, 6552);
 #endif
 	return ftStatus;
@@ -642,13 +645,13 @@ void _FTDIChipset::linuxTraversal()
 	delete[] devInfoList; // nosemgrep
 }
 
-void _FTDIChipset::windowsTraversal() {}
 #endif // __linux__
 
-#ifdef _WIN32
-void _FTDIChipset::linuxTraversal() {}
-
-void _FTDIChipset::windowsTraversal()
+// Shared by Windows and macOS: FT_CreateDeviceInfoList / FT_GetDeviceInfoList
+// and the A/B/C/D segment-letter convention are the same on both, so the only
+// platform that needs its own enumeration is Linux.
+#if defined(_WIN32) || defined(__APPLE__)
+void _FTDIChipset::d2xxTraversal()
 {
 	FT_STATUS ftStatus;
 	DWORD deviceCount;
@@ -740,6 +743,6 @@ void _FTDIChipset::windowsTraversal()
 
 	delete[] devInfoList; // nosemgrep
 }
-#endif // _WIN32
+#endif // _WIN32 || __APPLE__
 
 } // namespace qtac
